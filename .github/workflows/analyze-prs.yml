@@ -1,0 +1,87 @@
+name: Analyze Angular PRs
+
+on:
+  schedule:
+    # Every Monday at 9 AM UTC
+    - cron: '0 9 * * 1'
+    # Every Friday at 9 AM UTC
+    - cron: '0 9 * * 5'
+  # Manual trigger
+  workflow_dispatch:
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'yarn'
+      
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+      
+      - name: Build project
+        run: yarn build
+      
+      - name: Run PR Analysis
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          DATABASE_URL: file:./mastra-pr-cache.db
+          OUTPUT_DIR: ./pr-reports
+          NODE_ENV: production
+        run: yarn analyze
+      
+      - name: Commit & Push Results
+        if: always()
+        run: |
+          git config user.name "Angular PR Bot"
+          git config user.email "bot@angular.dev"
+          
+          # Check if there are changes in pr-reports/
+          if ! git diff-index --quiet HEAD -- pr-reports/; then
+            echo "📝 Changes detected in pr-reports/, committing..."
+            git add pr-reports/
+            git commit -m "chore: update PR analysis - $(date -u +'%Y-%m-%d %H:%M UTC')"
+            git push origin ${{ github.ref }}
+            echo "✅ Results committed and pushed"
+          else
+            echo "✓ No changes in pr-reports/, skipping commit"
+          fi
+      
+      - name: Notify Webhook (Optional)
+        if: ${{ always() && secrets.WEBHOOK_URL && hashFiles('pr-reports/latest.json') != '' }}
+        continue-on-error: true
+        run: |
+          echo "🔔 Sending webhook notification..."
+          curl -X POST ${{ secrets.WEBHOOK_URL }} \
+            -H "Content-Type: application/json" \
+            -d @pr-reports/latest.json \
+            --max-time 10 || echo "⚠️  Webhook notification failed (non-blocking)"
+      
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-reports
+          path: pr-reports/
+          if-no-files-found: ignore
+          retention-days: 30
+      
+      - name: Report Status
+        if: always()
+        run: |
+          echo "## PR Analysis Complete" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          if [ -f "pr-reports/latest.json" ]; then
+            echo "✅ Analysis completed successfully" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "⚠️  Analysis completed with warnings" >> $GITHUB_STEP_SUMMARY
+          fi
