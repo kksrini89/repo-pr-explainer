@@ -58,7 +58,7 @@ export const githubPRFetcherTool = createTool({
   outputSchema: fetchPRsOutputSchema,
   execute: async (input) => {
     console.log('[GitHub Fetcher Tool] Input:', input)
-    const validatedInput = fetchPRsInputSchema.parse(input)
+    const validatedInput = fetchPRsInputSchema.parse(input.context || input)
     try {
       // Initialize database before use
       console.log('[GitHub Fetcher] Initializing database...')
