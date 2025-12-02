@@ -7,6 +7,7 @@ import {
   fetchPRDescription,
 } from '../../lib/github.js'
 import {
+  initializeDatabase,
   getPRById,
   getPRsByDateRange,
   upsertPR,
@@ -55,17 +56,22 @@ export const githubPRFetcherTool = createTool({
   description: 'Fetch Angular PRs from GitHub with caching',
   inputSchema: fetchPRsInputSchema,
   outputSchema: fetchPRsOutputSchema,
-  execute: async ({context}) => {
-    console.log('githubPRFetcherTool: ', context)
-    const input = context as unknown as z.infer<typeof fetchPRsInputSchema>
+  execute: async (input) => {
+    console.log('[GitHub Fetcher Tool] Input:', input)
+    const validatedInput = fetchPRsInputSchema.parse(input)
     try {
+      // Initialize database before use
+      console.log('[GitHub Fetcher] Initializing database...')
+      await initializeDatabase(env.DATABASE_URL)
+      console.log('[GitHub Fetcher] Database initialized')
+
       console.log(
-        `[GitHub Fetcher] Fetching PRs from ${env.GITHUB_REPO} with filter: ${input.filter}`
+        `[GitHub Fetcher] Fetching PRs from ${env.GITHUB_REPO} with filter: ${validatedInput.filter}`
       )
 
       // Step 1: Fetch PR list from GitHub
-      const html = await fetchPRListHTML(env.GITHUB_REPO, input.filter)
-      const parsedPRs = await parsePRListHTML(html, input.filter)
+      const html = await fetchPRListHTML(env.GITHUB_REPO, validatedInput.filter)
+      const parsedPRs = await parsePRListHTML(html, validatedInput.filter)
 
       console.log(`[GitHub Fetcher] Found ${parsedPRs.length} PRs matching filter`)
 
@@ -83,7 +89,7 @@ export const githubPRFetcherTool = createTool({
       let cachedCount = 0
       let newCount = 0
 
-      for (const pr of parsedPRs.slice(0, input.limit)) {
+      for (const pr of parsedPRs.slice(0, validatedInput.limit)) {
         try {
           // Check cache
           const cached = await getPRById(pr.id)

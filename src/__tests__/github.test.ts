@@ -8,39 +8,21 @@ import * as cheerio from 'cheerio'
 
 describe('GitHub PR Fetcher', () => {
   describe('HTML Parsing', () => {
-    it('should parse PR list HTML correctly', () => {
+    it('should parse PR list HTML correctly with data-hovercard-type selector', () => {
       const mockHTML = `
-        <div data-testid="pr-row">
-          <a data-testid="pr-title-link" href="/angular/angular/pull/54321">feat: implement new feature</a>
-          <a data-testid="pr-author-link">john-doe</a>
-          <div data-testid="pr-merged-icon"></div>
-        </div>
-        <div data-testid="pr-row">
-          <a data-testid="pr-title-link" href="/angular/angular/pull/54320">fix: resolve bug</a>
-          <a data-testid="pr-author-link">jane-smith</a>
-        </div>
+        <a data-hovercard-type="pull_request" href="/angular/angular/pull/54321">feat: implement new feature</a>
+        <a data-hovercard-type="pull_request" href="/angular/angular/pull/54320">fix: resolve bug</a>
       `
 
       const $ = cheerio.load(mockHTML)
       const prs: any[] = []
 
-      $('[data-testid="pr-row"]').each((_, element) => {
-        const row = $(element)
-        const titleLink = row.find('[data-testid="pr-title-link"]')
-        const title = titleLink.text().trim()
-        const href = titleLink.attr('href')
+      $('a[data-hovercard-type="pull_request"]').each((_, element) => {
+        const link = $(element)
+        const href = link.attr('href')
+        const title = link.text().trim()
 
         if (href && title) {
-          const authorLink = row.find('[data-testid="pr-author-link"]')
-          const author = authorLink.text().trim()
-
-          let status: 'merged' | 'open' | 'draft' = 'open'
-          if (row.find('[data-testid="pr-merged-icon"]').length > 0) {
-            status = 'merged'
-          } else if (row.find('[data-testid="pr-draft-icon"]').length > 0) {
-            status = 'draft'
-          }
-
           const prMatch = href.match(/\/pull\/(\d+)/)
           const prNumber = prMatch ? prMatch[1] : null
 
@@ -49,8 +31,8 @@ describe('GitHub PR Fetcher', () => {
               id: `pr-${prNumber}`,
               title,
               url: `https://github.com${href}`,
-              author: author || 'unknown',
-              status,
+              author: 'unknown',
+              status: 'open',
             })
           }
         }
@@ -61,64 +43,63 @@ describe('GitHub PR Fetcher', () => {
         id: 'pr-54321',
         title: 'feat: implement new feature',
         url: 'https://github.com/angular/angular/pull/54321',
-        author: 'john-doe',
-        status: 'merged',
+        author: 'unknown',
+        status: 'open',
       })
       expect(prs[1]).toEqual({
         id: 'pr-54320',
         title: 'fix: resolve bug',
         url: 'https://github.com/angular/angular/pull/54320',
-        author: 'jane-smith',
+        author: 'unknown',
         status: 'open',
       })
     })
 
-    it('should identify merged PRs correctly', () => {
+    it('should identify merged PRs by checking text content', () => {
       const mockHTML = `
-        <div data-testid="pr-row">
-          <a data-testid="pr-title-link" href="/angular/angular/pull/100">merged pr</a>
-          <a data-testid="pr-author-link">user</a>
-          <div data-testid="pr-merged-icon"></div>
-        </div>
+        <li>
+          <a data-hovercard-type="pull_request" href="/angular/angular/pull/100">merged pr</a>
+          <span>merged</span>
+        </li>
       `
 
       const $ = cheerio.load(mockHTML)
-      const row = $('[data-testid="pr-row"]')
+      const link = $('a[data-hovercard-type="pull_request"]')
+      const row = link.closest('li')
+      const rowText = row.text().toLowerCase()
       
-      const status = row.find('[data-testid="pr-merged-icon"]').length > 0 ? 'merged' : 'open'
+      const status = rowText.includes('merged') ? 'merged' : 'open'
       expect(status).toBe('merged')
     })
 
-    it('should identify draft PRs correctly', () => {
+    it('should identify draft PRs by checking text content', () => {
       const mockHTML = `
-        <div data-testid="pr-row">
-          <a data-testid="pr-title-link" href="/angular/angular/pull/100">draft pr</a>
-          <a data-testid="pr-author-link">user</a>
-          <div data-testid="pr-draft-icon"></div>
-        </div>
+        <li>
+          <a data-hovercard-type="pull_request" href="/angular/angular/pull/100">draft pr</a>
+          <span>draft</span>
+        </li>
       `
 
       const $ = cheerio.load(mockHTML)
-      const row = $('[data-testid="pr-row"]')
+      const link = $('a[data-hovercard-type="pull_request"]')
+      const row = link.closest('li')
+      const rowText = row.text().toLowerCase()
       
-      const status = row.find('[data-testid="pr-draft-icon"]').length > 0 
-        ? 'draft' 
-        : row.find('[data-testid="pr-merged-icon"]').length > 0 
-        ? 'merged' 
-        : 'open'
+      const status = rowText.includes('draft') ? 'draft' : rowText.includes('merged') ? 'merged' : 'open'
       expect(status).toBe('draft')
     })
 
     it('should handle missing PR author gracefully', () => {
       const mockHTML = `
-        <div data-testid="pr-row">
-          <a data-testid="pr-title-link" href="/angular/angular/pull/100">some pr</a>
-        </div>
+        <li>
+          <a data-hovercard-type="pull_request" href="/angular/angular/pull/100">some pr</a>
+        </li>
       `
 
       const $ = cheerio.load(mockHTML)
-      const row = $('[data-testid="pr-row"]')
-      const authorLink = row.find('[data-testid="pr-author-link"]')
+      const link = $('a[data-hovercard-type="pull_request"]')
+      const row = link.closest('li')
+      const authorLink = row.find('a[data-hovercard-type="user"]')
       const author = authorLink.text().trim() || 'unknown'
       
       expect(author).toBe('unknown')
@@ -136,31 +117,21 @@ describe('GitHub PR Fetcher', () => {
   describe('PR Filtering', () => {
     it('should filter PRs by keyword in title', () => {
       const mockHTML = `
-        <div data-testid="pr-row">
-          <a data-testid="pr-title-link" href="/angular/angular/pull/1">feat: new feature</a>
-          <a data-testid="pr-author-link">user</a>
-        </div>
-        <div data-testid="pr-row">
-          <a data-testid="pr-title-link" href="/angular/angular/pull/2">fix: bug fix</a>
-          <a data-testid="pr-author-link">user</a>
-        </div>
-        <div data-testid="pr-row">
-          <a data-testid="pr-title-link" href="/angular/angular/pull/3">feat: another feature</a>
-          <a data-testid="pr-author-link">user</a>
-        </div>
+        <a data-hovercard-type="pull_request" href="/angular/angular/pull/1">feat: new feature</a>
+        <a data-hovercard-type="pull_request" href="/angular/angular/pull/2">fix: bug fix</a>
+        <a data-hovercard-type="pull_request" href="/angular/angular/pull/3">feat: another feature</a>
       `
 
       const filter = 'feat'
       const $ = cheerio.load(mockHTML)
       const filteredPrs: any[] = []
 
-      $('[data-testid="pr-row"]').each((_, element) => {
-        const row = $(element)
-        const titleLink = row.find('[data-testid="pr-title-link"]')
-        const title = titleLink.text().trim()
+      $('a[data-hovercard-type="pull_request"]').each((_, element) => {
+        const link = $(element)
+        const href = link.attr('href')
+        const title = link.text().trim()
 
         if (title.toLowerCase().includes(filter.toLowerCase())) {
-          const href = titleLink.attr('href')
           const prMatch = href?.match(/\/pull\/(\d+)/)
           const prNumber = prMatch ? prMatch[1] : null
 
@@ -187,23 +158,19 @@ describe('GitHub PR Fetcher', () => {
 
     it('should handle empty results', () => {
       const mockHTML = `
-        <div data-testid="pr-row">
-          <a data-testid="pr-title-link" href="/angular/angular/pull/1">fix: bug fix</a>
-          <a data-testid="pr-author-link">user</a>
-        </div>
+        <a data-hovercard-type="pull_request" href="/angular/angular/pull/1">fix: bug fix</a>
       `
 
       const filter = 'feat'
       const $ = cheerio.load(mockHTML)
       const filteredPrs: any[] = []
 
-      $('[data-testid="pr-row"]').each((_, element) => {
-        const row = $(element)
-        const titleLink = row.find('[data-testid="pr-title-link"]')
-        const title = titleLink.text().trim()
+      $('a[data-hovercard-type="pull_request"]').each((_, element) => {
+        const link = $(element)
+        const href = link.attr('href')
+        const title = link.text().trim()
 
         if (title.toLowerCase().includes(filter.toLowerCase())) {
-          const href = titleLink.attr('href')
           const prMatch = href?.match(/\/pull\/(\d+)/)
           const prNumber = prMatch ? prMatch[1] : null
 
@@ -245,23 +212,17 @@ describe('GitHub PR Fetcher', () => {
 
     it('should skip rows with missing required fields', () => {
       const mockHTML = `
-        <div data-testid="pr-row">
-          <!-- Missing href -->
-          <a data-testid="pr-title-link">no href</a>
-        </div>
-        <div data-testid="pr-row">
-          <a data-testid="pr-title-link" href="/angular/angular/pull/100">valid pr</a>
-        </div>
+        <a data-hovercard-type="pull_request">no href</a>
+        <a data-hovercard-type="pull_request" href="/angular/angular/pull/100">valid pr</a>
       `
 
       const $ = cheerio.load(mockHTML)
       const validPrs: any[] = []
 
-      $('[data-testid="pr-row"]').each((_, element) => {
-        const row = $(element)
-        const titleLink = row.find('[data-testid="pr-title-link"]')
-        const title = titleLink.text().trim()
-        const href = titleLink.attr('href')
+      $('a[data-hovercard-type="pull_request"]').each((_, element) => {
+        const link = $(element)
+        const href = link.attr('href')
+        const title = link.text().trim()
 
         if (href && title) {
           const prMatch = href.match(/\/pull\/(\d+)/)
