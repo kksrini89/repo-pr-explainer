@@ -6,10 +6,12 @@ import { githubPRFetcherTool } from './tools/github-pr-fetcher.js'
 
 const dbClient = createClient({
   url: env.DATABASE_URL,
+  authToken: env.TURSO_AUTH_TOKEN,
 })
 
 /**
  * Mastra instance with LibSQL storage and tools
+ * Configured for serverless deployment on Vercel
  */
 export const mastra = new Mastra({
   storage: new LibSQLStore({
