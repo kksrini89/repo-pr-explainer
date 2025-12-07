@@ -1,5 +1,6 @@
 import { Mastra } from '@mastra/core'
 import { LibSQLStore } from '@mastra/libsql'
+import { VercelDeployer } from '@mastra/deployer-vercel'
 import { createClient } from '@libsql/client'
 import { env } from '../config/env.js'
 import { githubPRFetcherTool } from './tools/github-pr-fetcher.js'
@@ -10,13 +11,17 @@ const dbClient = createClient({
 })
 
 /**
- * Mastra instance with LibSQL storage and tools
+ * Mastra instance with LibSQL storage and Vercel deployer
  * Configured for serverless deployment on Vercel
- * Uses vercel.json for deployment configuration
  */
 export const mastra = new Mastra({
   storage: new LibSQLStore({
     client: dbClient,
+  }),
+  deployer: new VercelDeployer({
+    maxDuration: 300,    // 5 minutes for PR analysis
+    memory: 1024,        // 1 GB
+    regions: ['sfo1', 'iad1'],
   }),
   bundler: {
     externals: ['axios', 'cheerio'],
