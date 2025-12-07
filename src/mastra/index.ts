@@ -12,6 +12,7 @@ const dbClient = createClient({
 /**
  * Mastra instance with LibSQL storage and tools
  * Configured for serverless deployment on Vercel
+ * Uses vercel.json for deployment configuration
  */
 export const mastra = new Mastra({
   storage: new LibSQLStore({
