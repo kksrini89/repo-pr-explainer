@@ -996,6 +996,15 @@
     xstate "^5.20.1"
     zod-to-json-schema "^3.24.6"
 
+"@mastra/deployer-vercel@^0.12.17":
+  version "0.12.23"
+  resolved "https://registry.yarnpkg.com/@mastra/deployer-vercel/-/deployer-vercel-0.12.23.tgz#879d6f8caf725bfdcf604908fca11949637e3904"
+  integrity sha512-Z57RHDH55LZWgp/IcbGMRJNPff1IM9IB15BeKgFhM2FGy3K9uou8G5rTmiz1sm2vwv9BRaXGZsIsAcW6pWFj1w==
+  dependencies:
+    "@mastra/deployer" "^0.24.6"
+    "@rollup/plugin-virtual" "3.0.2"
+    fs-extra "^11.3.2"
+
 "@mastra/deployer@^0.24.6":
   version "0.24.6"
   resolved "https://registry.yarnpkg.com/@mastra/deployer/-/deployer-0.24.6.tgz#1f76d3c47cdda24d20aa197da22b1b2cd6016564"

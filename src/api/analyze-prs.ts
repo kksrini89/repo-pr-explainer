@@ -37,7 +37,7 @@ export async function POST(req: Request) {
       context: validatedInput,
       mastra,
       runId: undefined,
-      runtimeContext: { registry: new Map() },
+      runtimeContext: {} as any,
       tracingContext: { currentSpan: undefined },
       suspend: undefined,
       resumeData: undefined,

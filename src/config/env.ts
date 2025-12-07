@@ -11,8 +11,9 @@ const envSchema = z.object({
     'openrouter/deepseek/deepseek-v3.2-speciale',
   ]).default('openrouter/google/gemini-pro'),
 
-  // Mastra Storage
-  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required').default('file:./mastra-pr-cache.db'),
+  // Mastra Storage (Turso)
+  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
+  TURSO_AUTH_TOKEN: z.string().min(1, 'TURSO_AUTH_TOKEN is required'),
 
   // GitHub Configuration
   GITHUB_REPO: z.string().default('angular/angular'),

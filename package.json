@@ -29,6 +29,7 @@
     "@mastra/libsql": "^0.16.3",
     "@mastra/loggers": "^0.10.19",
     "@mastra/memory": "^0.15.12",
+    "@mastra/deployer-vercel": "^0.12.17",
     "@types/node": "^24.10.1",
     "ai": "^3.0.0",
     "axios": "^1.6.0",
